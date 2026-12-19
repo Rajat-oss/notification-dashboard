@@ -5,10 +5,14 @@ export interface AdminUser { id: string; email: string; name: string; role: stri
 
 export interface Segment {
   id: string; name: string; shortName: string; tag: string
-  /** % of mall buyers interested in this category */
+  /** % of active shoppers (browsed, wishlisted or bought in the last 30 days) interested in this category */
   percent: number
   /** % of that audience that can receive a phone push */
   reachPercent: number
+  /** % of the interested audience that bought in this category */
+  buyerPercent: number
+  /** % of the interested audience that browsed / wishlisted but never bought */
+  browsedOnlyPercent: number
   growth: number
   status: 'Active' | 'Paused'; avgCtr: number; sampleAdTitle: string; sampleAdBody: string
 }
@@ -49,6 +53,8 @@ export interface BillsOverview {
 export interface AudienceOption {
   id: string; name: string; group: 'all' | 'ads' | 'bills'
   percent: number | null; reachPercent: number | null
+  /** ads only: split of the interested audience */
+  buyerPercent?: number; browsedOnlyPercent?: number
   sampleTitle: string; sampleBody: string; hasAudience: boolean
 }
 

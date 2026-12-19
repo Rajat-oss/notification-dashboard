@@ -35,14 +35,14 @@ export function BillsTab({
           <div>
             <h2 className="text-lg font-bold text-[#1C1C1E]">Unpaid Bills</h2>
             <p className="text-xs text-[#71717A] mt-0.5">
-              Based on users who were sent a bill-due reminder in the last {bills.windowDays} days and have not made a successful bill payment since.
+              Based on users with a tracked credit-card bill due within the last {bills.windowDays} days (or coming up) who have not paid it yet.
             </p>
           </div>
           <button type="button" onClick={reload} className={softBtn}><RefreshCw className="w-3.5 h-3.5" />Refresh</button>
         </div>
 
         {!tracked ? (
-          <Empty text="No bills are being tracked yet. The audience appears once users are sent a bill-due reminder and haven't paid since." />
+          <Empty text="No bills are being tracked yet. The audience appears once users add a card and their bill is fetched." />
         ) : (
           <div className="grid grid-cols-1 xl:grid-cols-12 gap-5">
             <div className="xl:col-span-7 rounded-[20px] bg-[#F8F8FA] border border-[#EDEDEF] p-5">

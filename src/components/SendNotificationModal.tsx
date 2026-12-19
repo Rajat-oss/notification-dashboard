@@ -19,13 +19,18 @@ const ALL = 'all'
 const COPY: Record<ModalScope, { title: string; sub: string; label: string }> = {
   any: { title: 'Send Notification', sub: 'Pick an audience, customise the message and send or schedule it.', label: 'Target Audience' },
   ads: { title: 'Customize Mall Ad', sub: 'Send a custom Cikka Mall ad only to users interested in a category', label: 'Interested Category' },
-  bills: { title: 'Send Bill Reminder', sub: 'Remind users who were reminded about a bill and have not paid since', label: 'Unpaid Bill Audience' },
+  bills: { title: 'Send Bill Reminder', sub: 'Remind users whose credit-card bill is still unpaid', label: 'Unpaid Bill Audience' },
 }
-const BASIS: Record<AudienceOption['group'], string> = { all: 'all users', ads: 'mall buyers', bills: 'tracked users' }
+const BASIS: Record<AudienceOption['group'], string> = { all: 'all users', ads: 'active shoppers', bills: 'tracked users' }
+
+type Who = 'all' | 'browsed' | 'buyers'
+const WIN_BACK_TITLE = (cat: string) => `Still thinking about ${cat}?`
+const WIN_BACK_BODY = 'Your picks are waiting — grab them before they sell out.'
 
 export const SendNotificationModal: React.FC<Props> = ({ open, audiences, scope, initialAudienceId, onClose, onSent }) => {
   const options = audiences.filter((a) => scope === 'any' || a.group === scope)
-  const [audienceId, setAudienceId] = useState(initialAudienceId || ALL)
+  const [audienceId, setAudienceId] = useState(ALL)
+  const [who, setWho] = useState<Who>('all')
   const [title, setTitle] = useState('')
   const [body, setBody] = useState('')
   const [imageUrl, setImageUrl] = useState('')
@@ -38,18 +43,29 @@ export const SendNotificationModal: React.FC<Props> = ({ open, audiences, scope,
 
   const aud = options.find((a) => a.id === audienceId)
 
-  const applyAudience = (id: string) => {
+  const applyAudience = (id: string, mode: Who = 'all') => {
     setAudienceId(id)
+    setWho(mode)
     const a = options.find((x) => x.id === id)
-    setTitle(a?.sampleTitle || '')
-    setBody(a?.sampleBody || '')
+    if (a?.group === 'ads' && mode === 'browsed') { setTitle(WIN_BACK_TITLE(a.name)); setBody(WIN_BACK_BODY) }
+    else { setTitle(a?.sampleTitle || ''); setBody(a?.sampleBody || '') }
+  }
+  const changeWho = (mode: Who) => {
+    setWho(mode)
+    if (aud?.group !== 'ads') return
+    if (mode === 'browsed') { setTitle(WIN_BACK_TITLE(aud.name)); setBody(WIN_BACK_BODY) }
+    else if (who === 'browsed') { setTitle(aud.sampleTitle); setBody(aud.sampleBody) }
   }
 
   useEffect(() => {
     if (!open) return
     const first = options[0]?.id
-    const id = initialAudienceId && options.some((a) => a.id === initialAudienceId) ? initialAudienceId : scope === 'any' ? ALL : first || ALL
-    applyAudience(id)
+    // initialAudienceId may carry a "who" suffix for ads, e.g. "fashion:browsed"
+    const [base, suffix] = (initialAudienceId || '').split(':')
+    const exact = initialAudienceId && options.some((a) => a.id === initialAudienceId) ? initialAudienceId : undefined
+    const mode: Who = !exact && (suffix === 'browsed' || suffix === 'buyers') ? suffix : 'all'
+    const id = exact ?? (base && options.some((a) => a.id === base) ? base : scope === 'any' ? ALL : first || ALL)
+    applyAudience(id, mode)
     setImageUrl('')
     setScreen(scope === 'bills' ? 'pay' : 'notifications')
     setReach(100)
@@ -61,7 +77,15 @@ export const SendNotificationModal: React.FC<Props> = ({ open, audiences, scope,
 
   if (!open) return null
   const copy = COPY[scope]
-  const effective = aud?.percent != null ? Math.round(aud.percent * reach) / 100 : null
+  const isAds = aud?.group === 'ads'
+  const whoShare = who === 'browsed' ? aud?.browsedOnlyPercent ?? 0 : who === 'buyers' ? aud?.buyerPercent ?? 0 : 100
+  const effective = aud?.percent != null ? Math.round((aud.percent * whoShare * reach) / 100) / 100 : null
+  const segmentId = isAds && who !== 'all' ? `${audienceId}:${who}` : audienceId
+  const WHO_OPTIONS: { id: Who; label: string; pct: number }[] = [
+    { id: 'all', label: 'Everyone interested', pct: 100 },
+    { id: 'browsed', label: 'Browsed but never bought', pct: aud?.browsedOnlyPercent ?? 0 },
+    { id: 'buyers', label: 'Bought', pct: aud?.buyerPercent ?? 0 },
+  ]
 
   const submit = async () => {
     setErr(null)
@@ -77,7 +101,7 @@ export const SendNotificationModal: React.FC<Props> = ({ open, audiences, scope,
     setBusy(true)
     try {
       const { campaign } = await notifApi.createCampaign({
-        segmentId: audienceId, title: title.trim(), body: body.trim(), screen,
+        segmentId, title: title.trim(), body: body.trim(), screen,
         imageUrl: imageUrl.trim() || undefined, reachPercent: reach, scheduledFor,
       })
       onSent(sendNow
@@ -117,6 +141,21 @@ export const SendNotificationModal: React.FC<Props> = ({ open, audiences, scope,
                 ))}
               </select>
             </div>
+            {isAds && (
+              <div>
+                <label className="block text-xs font-semibold text-[#1C1C1E] mb-1.5">Who to target</label>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                  {WHO_OPTIONS.map((w) => (
+                    <button key={w.id} type="button" disabled={w.id !== 'all' && w.pct <= 0} onClick={() => changeWho(w.id)}
+                      className={`text-left rounded-2xl border px-3 py-2.5 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${who === w.id ? 'bg-[#1C1C1E] border-[#1C1C1E] text-white' : 'bg-[#F8F8FA] border-[#E6E6EA] text-[#1C1C1E] hover:bg-[#F1F1F4]'}`}>
+                      <div className="text-[11px] font-semibold leading-snug">{w.label}</div>
+                      <div className={`text-sm font-bold mt-0.5 ${who === w.id ? 'text-white' : 'text-[#F25B34]'}`}>{w.pct}%</div>
+                    </button>
+                  ))}
+                </div>
+                <p className="text-[11px] text-[#71717A] mt-1">Percentages are shares of everyone interested in {aud?.name}. “Browsed” = viewed or wishlisted in the last 30 days without buying.</p>
+              </div>
+            )}
             <div>
               <label className="flex items-center justify-between text-xs font-semibold text-[#1C1C1E] mb-1.5">
                 <span>Notification Title</span><span className="font-normal text-[#71717A]">{title.length}/65</span>
@@ -175,7 +214,7 @@ export const SendNotificationModal: React.FC<Props> = ({ open, audiences, scope,
                 <span className="text-xs text-[#71717A]">can get a phone push</span>
               </div>
               <p className="text-[11px] text-[#71717A] leading-relaxed">
-                <span className="font-semibold text-[#1C1C1E]">{aud?.name ?? 'Audience'}</span>
+                <span className="font-semibold text-[#1C1C1E]">{aud?.name ?? 'Audience'}{isAds && who !== 'all' ? (who === 'browsed' ? ' · browsed, not bought' : ' · bought') : ''}</span>
                 {effective != null ? ` — this send covers about ${effective}% of ${BASIS[aud!.group]}.` : ' — everyone on Cikka.'} Users who turned off promotional offers in the app are skipped.
               </p>
             </div>

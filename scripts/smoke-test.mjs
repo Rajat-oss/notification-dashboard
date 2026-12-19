@@ -31,7 +31,7 @@ const noCounts = (name, j) => { const bad = scan(j); ok(`${name}: no count field
 const isPct = (n) => typeof n === 'number' && n >= 0 && n <= 100
 
 r = await call('GET', '/notifications/overview'); ok('overview', r.s === 200 && isPct(r.j.pushReachPercent) && isPct(r.j.quotaUsedPercent) && Array.isArray(r.j.segments), JSON.stringify(r.j).slice(0, 200)); noCounts('overview', r.j)
-r = await call('GET', '/notifications/audience'); ok('audience', r.s === 200 && Array.isArray(r.j.segments) && r.j.segments.every((x) => isPct(x.percent) && isPct(x.reachPercent))); noCounts('audience', r.j)
+r = await call('GET', '/notifications/audience'); ok('audience', r.s === 200 && Array.isArray(r.j.segments) && r.j.segments.every((x) => isPct(x.percent) && isPct(x.reachPercent) && isPct(x.buyerPercent) && isPct(x.browsedOnlyPercent) && Math.round((x.buyerPercent + x.browsedOnlyPercent) * 10) / 10 <= 100.2), JSON.stringify(r.j).slice(0, 200)); noCounts('audience', r.j)
 r = await call('GET', '/notifications/analytics?days=30'); ok('analytics', r.s === 200 && Array.isArray(r.j.daily) && Array.isArray(r.j.byCategory)); noCounts('analytics', r.j)
 r = await call('GET', '/notifications/bills')
 ok('bills shape', r.s === 200 && isPct(r.j.unpaidPercent) && isPct(r.j.paidPercent) && isPct(r.j.trackedPercentOfUsers) && isPct(r.j.unpaidReachPercent) && Array.isArray(r.j.buckets) && r.j.buckets.every((b) => isPct(b.percent) && isPct(b.reachPercent) && typeof b.hasAudience === 'boolean'), JSON.stringify(r.j).slice(0, 200))
@@ -68,6 +68,7 @@ const future = new Date(Date.now() + 3600e3).toISOString()
 ok('reachPercent 0 => 400', (await call('POST', '/notifications/campaigns', { segmentId: 'all', title: 'x', body: 'x', reachPercent: 0, scheduledFor: future })).s === 400)
 ok('reachPercent 101 => 400', (await call('POST', '/notifications/campaigns', { segmentId: 'all', title: 'x', body: 'x', reachPercent: 101, scheduledFor: future })).s === 400)
 ok('non-https imageUrl => 400', (await call('POST', '/notifications/campaigns', { segmentId: 'all', title: 'x', body: 'x', imageUrl: 'http://example.com/a.png', scheduledFor: future })).s === 400)
+ok('unknown segment (nope:browsed) => 404', (await call('POST', '/notifications/campaigns', { segmentId: 'nope:browsed', title: 'Smoke', body: 'x', scheduledFor: new Date(Date.now() + 3600e3).toISOString() })).s === 404)
 ok('validation: empty title', (await call('POST', '/notifications/campaigns', { segmentId: 'all', title: '', body: 'x' })).s === 400)
 
 console.log(`\n${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0)

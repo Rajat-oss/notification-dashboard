@@ -14,11 +14,11 @@ export function AudienceTab({ onSend, version }: { onSend: (segmentId: string) =
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="text-lg font-bold text-[#1C1C1E]">Category Interest Breakdown (%)</h2>
-          <p className="text-xs text-[#71717A] mt-0.5">Target each category directly so Fashion users receive Fashion ads, Electronics users receive Electronics ads, etc.</p>
+          <p className="text-xs text-[#71717A] mt-0.5">Share of active shoppers interested in each category (browsed, wishlisted or bought in the last 30 days). Target a category directly, or just the people who browsed and never bought.</p>
         </div>
         <button type="button" onClick={() => void reload()} className={softBtn}><RefreshCw className="w-3.5 h-3.5" />Refresh Segments</button>
       </div>
-      {segments.length === 0 ? <Empty text="No category interest data yet. Segments appear once users start buying in Cikka Mall." /> : (
+      {segments.length === 0 ? <Empty text="No category interest data yet. Segments appear once shoppers browse, wishlist or buy in Cikka Mall (needs the updated app)." /> : (
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
           {segments.map((cat) => (
             <div key={cat.id} className="rounded-[20px] bg-[#F8F8FA] border border-[#EDEDEF] p-5 flex flex-col justify-between gap-4">
@@ -34,7 +34,7 @@ export function AudienceTab({ onSend, version }: { onSend: (segmentId: string) =
                   <div style={{ width: `${Math.min(100, cat.percent)}%` }} className="h-full rounded-full bg-[#1C1C1E]" />
                 </div>
                 <div className="flex items-center justify-between text-xs text-[#71717A]">
-                  <span>{cat.percent}% of mall buyers</span>
+                  <span>{cat.browsedOnlyPercent}% browsed, not bought · {cat.buyerPercent}% bought</span>
                   <span>{cat.reachPercent}% push-ready</span>
                 </div>
               </div>

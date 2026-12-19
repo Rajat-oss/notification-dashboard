@@ -34,20 +34,23 @@ The dashboard never shows user counts or notification counts. Every figure is a 
 `{ segments: Segment[] }`
 ```
 Segment = { id, name, shortName, tag,
-  percent,        // % of mall buyers interested in this category
-  reachPercent,   // % of that audience that can receive a phone push
-  growth,         // % change in interested buyers vs previous 30d
+  percent,             // % of all ACTIVE shoppers (browsed, wishlisted or bought in last 30d) interested in this category
+  reachPercent,        // % of this audience that can receive a phone push
+  buyerPercent,        // % of the interested who BOUGHT in this category (30d)
+  browsedOnlyPercent,  // % of the interested who browsed/wishlisted but did NOT buy (30d)
+  growth,              // % change in interested shoppers vs previous 30d
   status: 'Active'|'Paused', avgCtr: number, sampleAdTitle, sampleAdBody }
 ```
-Interest = purchases (no cart/wishlist/view tracking exists). Segment ids are slugs of the category; `all` = everyone.
+Interest signals come from the app: product viewed, category opened, wishlist add (POST /api/user/interest-events) plus purchases.
+Targetable segment ids: `<id>` (everyone interested), `<id>:browsed` (browsed, never bought), `<id>:buyers` (bought). e.g. `fashion:browsed`. `all` = everyone.
 
 ### GET /notifications/bills  (unpaid bills)
 ```
 { windowDays: 30,
-  trackedPercentOfUsers: number,   // % of ALL users who have a bill being tracked (got a due reminder in window)
+  trackedPercentOfUsers: number,   // % of ALL users with a tracked card bill (card_bill_cache) due within last 30 / next 45 days
   paidPercent: number, unpaidPercent: number,   // of tracked users, since their latest reminder
   unpaidReachPercent: number,      // % of unpaid users that can receive a phone push
-  buckets: { id, label, percent, reachPercent, hasAudience }[],  // percent = % of tracked users; ids: bills:unpaid, bills:unpaid:0-2, bills:unpaid:3-7, bills:unpaid:8-30
+  buckets: { id, label, percent, reachPercent, hasAudience }[],  // percent = % of tracked users; ids: bills:unpaid, bills:overdue, bills:due-0-3, bills:due-4-7, bills:due-8plus
   sampleTitle, sampleBody }
 ```
 Campaign `segmentId` may be one of the bucket ids.

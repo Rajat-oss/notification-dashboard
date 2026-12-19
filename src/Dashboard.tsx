@@ -48,7 +48,7 @@ export default function Dashboard() {
   const bills = useLoad(() => notifApi.bills(), [version])
   const audiences: AudienceOption[] = [
     { id: 'all', name: 'All users', group: 'all', percent: null, reachPercent: o?.pushReachPercent ?? null, sampleTitle: '', sampleBody: '', hasAudience: true },
-    ...segments.map((c): AudienceOption => ({ id: c.id, name: c.name, group: 'ads', percent: c.percent, reachPercent: c.reachPercent, sampleTitle: c.sampleAdTitle, sampleBody: c.sampleAdBody, hasAudience: c.status === 'Active' })),
+    ...segments.map((c): AudienceOption => ({ id: c.id, name: c.name, group: 'ads', percent: c.percent, reachPercent: c.reachPercent, buyerPercent: c.buyerPercent, browsedOnlyPercent: c.browsedOnlyPercent, sampleTitle: c.sampleAdTitle, sampleBody: c.sampleAdBody, hasAudience: c.status === 'Active' })),
     ...(bills.data?.buckets ?? []).map((b): AudienceOption => ({ id: b.id, name: b.label, group: 'bills', percent: b.percent, reachPercent: b.reachPercent, sampleTitle: bills.data!.sampleTitle, sampleBody: bills.data!.sampleBody, hasAudience: b.hasAudience })),
   ]
 
@@ -333,7 +333,7 @@ export default function Dashboard() {
 
           {activeTab === 'Campaigns' && <CampaignsTab onResend={openSend} notify={showToast} version={version} />}
           {activeTab === 'Bills' && <BillsTab bills={bills.data} loading={bills.loading} error={bills.error} reload={() => void bills.reload()} onSend={(id) => openSend(id, 'bills')} onResend={openSend} notify={showToast} version={version} />}
-          {activeTab === 'Mall Ads' && <AdsTab onCustomize={(id) => openSend(id, 'ads')} onResend={openSend} notify={showToast} version={version} />}
+          {activeTab === 'Mall Ads' && <AdsTab onCustomize={(id) => openSend(id, 'ads')} onWinBack={(id) => openSend(`${id}:browsed`, 'ads')} onResend={openSend} notify={showToast} version={version} />}
           {activeTab === 'Audience' && <AudienceTab onSend={openSend} version={version} />}
           {activeTab === 'Templates' && <TemplatesTab notify={showToast} />}
           {activeTab === 'Analytics' && <AnalyticsTab version={version} />}
