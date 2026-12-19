@@ -1,7 +1,7 @@
-import React, { useEffect, useState } from 'react'
-import { Bell, Loader2, Send, Sparkles, Users, X } from 'lucide-react'
+import React, { useEffect, useRef, useState } from 'react'
+import { Bell, ImagePlus, Loader2, Send, Sparkles, Trash2, Users, X } from 'lucide-react'
 import type { AudienceOption } from '../api/types'
-import { notifApi } from '../api/client'
+import { notifApi, tokenStore } from '../api/client'
 import { SCREENS } from '../lib/format'
 
 export type ModalScope = 'any' | 'ads' | 'bills'
@@ -34,8 +34,11 @@ export const SendNotificationModal: React.FC<Props> = ({ open, audiences, scope,
   const [title, setTitle] = useState('')
   const [body, setBody] = useState('')
   const [imageUrl, setImageUrl] = useState('')
+  const [imagePreview, setImagePreview] = useState('')
+  const [imageName, setImageName] = useState('')
+  const [uploadingImage, setUploadingImage] = useState(false)
+  const fileInputRef = useRef<HTMLInputElement>(null)
   const [screen, setScreen] = useState<string>('notifications')
-  const [reach, setReach] = useState(100)
   const [sendNow, setSendNow] = useState(true)
   const [when, setWhen] = useState('')
   const [busy, setBusy] = useState(false)
@@ -67,8 +70,10 @@ export const SendNotificationModal: React.FC<Props> = ({ open, audiences, scope,
     const id = exact ?? (base && options.some((a) => a.id === base) ? base : scope === 'any' ? ALL : first || ALL)
     applyAudience(id, mode)
     setImageUrl('')
+    setImagePreview('')
+    setImageName('')
+    setUploadingImage(false)
     setScreen(scope === 'bills' ? 'pay' : 'notifications')
-    setReach(100)
     setSendNow(true)
     setWhen('')
     setErr(null)
@@ -79,7 +84,7 @@ export const SendNotificationModal: React.FC<Props> = ({ open, audiences, scope,
   const copy = COPY[scope]
   const isAds = aud?.group === 'ads'
   const whoShare = who === 'browsed' ? aud?.browsedOnlyPercent ?? 0 : who === 'buyers' ? aud?.buyerPercent ?? 0 : 100
-  const effective = aud?.percent != null ? Math.round((aud.percent * whoShare * reach) / 100) / 100 : null
+  const effective = aud?.percent != null ? Math.round(aud.percent * whoShare) / 100 : null
   const segmentId = isAds && who !== 'all' ? `${audienceId}:${who}` : audienceId
   const WHO_OPTIONS: { id: Who; label: string; pct: number }[] = [
     { id: 'all', label: 'Everyone interested', pct: 100 },
@@ -87,11 +92,54 @@ export const SendNotificationModal: React.FC<Props> = ({ open, audiences, scope,
     { id: 'buyers', label: 'Bought', pct: aud?.buyerPercent ?? 0 },
   ]
 
+  const handlePhotoUpload = async (file: File | undefined) => {
+    if (!file) return
+    if (!file.type.startsWith('image/')) {
+      setErr('Please choose an image file (PNG, JPG, WebP).')
+      return
+    }
+    setErr(null)
+    const localPreview = URL.createObjectURL(file)
+    setImagePreview(localPreview)
+    setImageName(file.name)
+    setUploadingImage(true)
+    try {
+      const form = new FormData()
+      form.append('file', file)
+      const token = tokenStore.get()
+      const res = await fetch('/api/uploads/media?folder=notifications', {
+        method: 'POST',
+        headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+        body: form,
+      })
+      const data = await res.json().catch(() => ({}))
+      if (!res.ok || !data?.url) {
+        throw new Error(data?.error || `Upload failed (${res.status})`)
+      }
+      setImageUrl(String(data.url))
+    } catch (e) {
+      setErr((e as Error).message)
+      setImagePreview('')
+      setImageName('')
+      setImageUrl('')
+    } finally {
+      setUploadingImage(false)
+    }
+  }
+
+  const clearPhoto = () => {
+    setImageUrl('')
+    setImagePreview('')
+    setImageName('')
+    if (fileInputRef.current) fileInputRef.current.value = ''
+  }
+
   const submit = async () => {
     setErr(null)
     if (!title.trim() || !body.trim()) { setErr('Title and message are required.'); return }
     if (title.trim().length > 65) { setErr('Title can be at most 65 characters.'); return }
-    if (imageUrl.trim() && !/^https:\/\/\S+$/i.test(imageUrl.trim())) { setErr('Image must be a public https:// link.'); return }
+    if (uploadingImage) { setErr('Please wait for the photo upload to finish.'); return }
+    if (imageUrl.trim() && !/^(https?:\/\/|\/)\S+$/i.test(imageUrl.trim())) { setErr('Invalid uploaded image URL.'); return }
     let scheduledFor: string | undefined
     if (!sendNow) {
       const d = new Date(when)
@@ -102,11 +150,11 @@ export const SendNotificationModal: React.FC<Props> = ({ open, audiences, scope,
     try {
       const { campaign } = await notifApi.createCampaign({
         segmentId, title: title.trim(), body: body.trim(), screen,
-        imageUrl: imageUrl.trim() || undefined, reachPercent: reach, scheduledFor,
+        imageUrl: imageUrl.trim() || undefined, reachPercent: 100, scheduledFor,
       })
       onSent(sendNow
-        ? `Sending to ${campaign.reachPercent}% of “${campaign.segmentName}” now.`
-        : `Campaign scheduled for ${campaign.reachPercent}% of “${campaign.segmentName}”.`)
+        ? `Sending to “${campaign.segmentName}” now.`
+        : `Campaign scheduled for “${campaign.segmentName}”.`)
       onClose()
     } catch (e) {
       setErr((e as Error).message)
@@ -133,9 +181,9 @@ export const SendNotificationModal: React.FC<Props> = ({ open, audiences, scope,
           <div className="md:col-span-3 space-y-4">
             <div>
               <label className="block text-xs font-semibold text-[#1C1C1E] mb-1.5">{copy.label}</label>
-              <select value={audienceId} onChange={(e) => applyAudience(e.target.value)} className="w-full rounded-2xl bg-[#F8F8FA] border border-[#E6E6EA] px-3.5 py-2.5 text-sm font-medium text-[#1C1C1E] focus:outline-none focus:border-[#F25B34]">
+              <select value={audienceId} onChange={(e) => applyAudience(e.target.value)} className="w-full rounded-2xl bg-[#F8F8FA] border border-[#E6E6EA] px-3.5 py-2.5 text-sm font-medium text-[#1C1C1E] focus:outline-none focus:border-[#F25B34] cursor-pointer">
                 {options.map((a) => (
-                  <option key={a.id} value={a.id} disabled={!a.hasAudience && a.group !== 'all'}>
+                  <option key={a.id} value={a.id}>
                     {a.group === 'all' ? a.name : `${a.name} — ${a.percent ?? 0}%`}
                   </option>
                 ))}
@@ -169,15 +217,38 @@ export const SendNotificationModal: React.FC<Props> = ({ open, audiences, scope,
               <textarea rows={3} value={body} maxLength={240} onChange={(e) => setBody(e.target.value)} placeholder="Write the promotional or reminder message..." className="w-full rounded-2xl bg-[#F8F8FA] border border-[#E6E6EA] px-3.5 py-2.5 text-sm text-[#1C1C1E] focus:outline-none focus:border-[#F25B34] resize-none" />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-[#1C1C1E] mb-1.5">Image link <span className="font-normal text-[#71717A]">(optional, https only)</span></label>
-              <input type="url" value={imageUrl} onChange={(e) => setImageUrl(e.target.value)} placeholder="https://…/banner.jpg" className="w-full rounded-2xl bg-[#F8F8FA] border border-[#E6E6EA] px-3.5 py-2.5 text-sm text-[#1C1C1E] focus:outline-none focus:border-[#F25B34]" />
-            </div>
-            <div>
-              <label className="flex items-center justify-between text-xs font-semibold text-[#1C1C1E] mb-1.5">
-                <span>Reach</span><span className="text-[#F25B34]">{reach}% of this audience</span>
-              </label>
-              <input type="range" min={1} max={100} value={reach} onChange={(e) => setReach(Number(e.target.value))} className="w-full accent-[#F25B34] cursor-pointer" />
-              <p className="text-[11px] text-[#71717A] mt-1">A random {reach}% of the audience receives it. Use less than 100% to test a message first.</p>
+              <label className="block text-xs font-semibold text-[#1C1C1E] mb-1.5">Photo <span className="font-normal text-[#71717A]">(optional)</span></label>
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept="image/*"
+                className="hidden"
+                onChange={(e) => handlePhotoUpload(e.target.files?.[0])}
+              />
+              {imagePreview || imageUrl ? (
+                <div className="flex items-center justify-between gap-3 rounded-2xl bg-[#F8F8FA] border border-[#E6E6EA] p-2.5">
+                  <div className="flex items-center gap-3 min-w-0">
+                    <img src={imagePreview || imageUrl} alt="Uploaded preview" className="w-11 h-11 rounded-xl object-cover shrink-0 border border-[#EDEDEF]" />
+                    <div className="min-w-0">
+                      <p className="text-xs font-semibold text-[#1C1C1E] truncate">{imageName || 'Notification photo'}</p>
+                      <p className="text-[11px] text-[#71717A]">{uploadingImage ? 'Uploading…' : 'Ready to attach'}</p>
+                    </div>
+                  </div>
+                  <button type="button" onClick={clearPhoto} className="w-8 h-8 rounded-full bg-white border border-[#E6E6EA] hover:bg-red-50 hover:border-red-200 flex items-center justify-center text-[#71717A] hover:text-red-600 cursor-pointer shrink-0" title="Remove photo">
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => fileInputRef.current?.click()}
+                  disabled={uploadingImage}
+                  className="w-full rounded-2xl bg-[#F8F8FA] hover:bg-[#F1F1F4] border border-dashed border-[#D4D4D8] px-4 py-3 flex items-center justify-center gap-2 text-xs font-semibold text-[#1C1C1E] cursor-pointer transition-colors"
+                >
+                  {uploadingImage ? <Loader2 className="w-4 h-4 animate-spin text-[#F25B34]" /> : <ImagePlus className="w-4 h-4 text-[#F25B34]" />}
+                  <span>{uploadingImage ? 'Uploading photo…' : 'Upload photo'}</span>
+                </button>
+              )}
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div>
@@ -228,7 +299,7 @@ export const SendNotificationModal: React.FC<Props> = ({ open, audiences, scope,
               </div>
               <p className="text-xs font-bold leading-snug">{title || 'Notification Title'}</p>
               <p className="text-[11px] text-zinc-300 leading-relaxed line-clamp-3">{body || 'Your message will appear here.'}</p>
-              {/^https:\/\/\S+$/i.test(imageUrl.trim()) && <img src={imageUrl.trim()} alt="" className="rounded-xl w-full max-h-28 object-cover" onError={(e) => { (e.currentTarget.style.display = 'none') }} />}
+              {(imagePreview || imageUrl.trim()) && <img src={imagePreview || imageUrl.trim()} alt="" className="rounded-xl w-full max-h-28 object-cover" onError={(e) => { (e.currentTarget.style.display = 'none') }} />}
             </div>
           </div>
         </div>
@@ -239,7 +310,9 @@ export const SendNotificationModal: React.FC<Props> = ({ open, audiences, scope,
           <button type="button" onClick={onClose} className="px-4 py-2 rounded-full bg-white border border-[#E6E6EA] text-xs font-semibold text-[#1C1C1E] hover:bg-[#F1F1F4] cursor-pointer">Cancel</button>
           <button type="button" disabled={busy} onClick={submit} className="px-5 py-2 rounded-full bg-[#1C1C1E] hover:bg-[#2C2C2E] disabled:opacity-60 text-white text-xs font-semibold flex items-center gap-1.5 cursor-pointer">
             {busy ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Send className="w-3.5 h-3.5" />}
-            {sendNow ? `Send to ${reach}% of audience` : 'Schedule Campaign'}
+            {sendNow
+              ? (aud?.percent != null ? `Send (${effective ?? aud.percent}% of ${BASIS[aud.group]})` : 'Send Notification')
+              : 'Schedule Campaign'}
           </button>
         </div>
       </div>

@@ -46,9 +46,21 @@ export default function Dashboard() {
   const audience = useLoad(() => notifApi.audience(), [version])
   const segments = audience.data?.segments ?? o?.segments ?? []
   const bills = useLoad(() => notifApi.bills(), [version])
+  const DEFAULT_ADS_CATEGORIES: AudienceOption[] = [
+    { id: 'fashion', name: 'Fashion', group: 'ads', percent: 0, reachPercent: 0, buyerPercent: 0, browsedOnlyPercent: 0, sampleTitle: 'New in Fashion', sampleBody: 'Fresh Fashion picks on Cikka Mall — earn CI Points on every order.', hasAudience: false },
+    { id: 'electronics', name: 'Electronics', group: 'ads', percent: 0, reachPercent: 0, buyerPercent: 0, browsedOnlyPercent: 0, sampleTitle: 'New in Electronics', sampleBody: 'Fresh Electronics picks on Cikka Mall — earn CI Points on every order.', hasAudience: false },
+    { id: 'cosmetics', name: 'Cosmetics', group: 'ads', percent: 0, reachPercent: 0, buyerPercent: 0, browsedOnlyPercent: 0, sampleTitle: 'New in Cosmetics', sampleBody: 'Fresh Cosmetics picks on Cikka Mall — earn CI Points on every order.', hasAudience: false },
+    { id: 'shoes', name: 'Shoes', group: 'ads', percent: 0, reachPercent: 0, buyerPercent: 0, browsedOnlyPercent: 0, sampleTitle: 'New in Shoes', sampleBody: 'Fresh Shoes picks on Cikka Mall — earn CI Points on every order.', hasAudience: false },
+    { id: 'bags', name: 'Bags', group: 'ads', percent: 0, reachPercent: 0, buyerPercent: 0, browsedOnlyPercent: 0, sampleTitle: 'New in Bags', sampleBody: 'Fresh Bags picks on Cikka Mall — earn CI Points on every order.', hasAudience: false },
+    { id: 'watches', name: 'Watches', group: 'ads', percent: 0, reachPercent: 0, buyerPercent: 0, browsedOnlyPercent: 0, sampleTitle: 'New in Watches', sampleBody: 'Fresh Watches picks on Cikka Mall — earn CI Points on every order.', hasAudience: false },
+  ]
+  const adsAudiences: AudienceOption[] = segments.length > 0
+    ? segments.map((c): AudienceOption => ({ id: c.id, name: c.name, group: 'ads', percent: c.percent, reachPercent: c.reachPercent, buyerPercent: c.buyerPercent, browsedOnlyPercent: c.browsedOnlyPercent, sampleTitle: c.sampleAdTitle, sampleBody: c.sampleAdBody, hasAudience: c.status === 'Active' }))
+    : DEFAULT_ADS_CATEGORIES
+
   const audiences: AudienceOption[] = [
     { id: 'all', name: 'All users', group: 'all', percent: null, reachPercent: o?.pushReachPercent ?? null, sampleTitle: '', sampleBody: '', hasAudience: true },
-    ...segments.map((c): AudienceOption => ({ id: c.id, name: c.name, group: 'ads', percent: c.percent, reachPercent: c.reachPercent, buyerPercent: c.buyerPercent, browsedOnlyPercent: c.browsedOnlyPercent, sampleTitle: c.sampleAdTitle, sampleBody: c.sampleAdBody, hasAudience: c.status === 'Active' })),
+    ...adsAudiences,
     ...(bills.data?.buckets ?? []).map((b): AudienceOption => ({ id: b.id, name: b.label, group: 'bills', percent: b.percent, reachPercent: b.reachPercent, sampleTitle: bills.data!.sampleTitle, sampleBody: bills.data!.sampleBody, hasAudience: b.hasAudience })),
   ]
 
