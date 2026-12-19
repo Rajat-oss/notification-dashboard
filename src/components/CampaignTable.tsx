@@ -87,12 +87,21 @@ export function CampaignTable({
                     </div>
                   </td>
                   <td className="py-3 px-3 font-semibold text-[#1C1C1E] whitespace-nowrap">
-                    {c.reachPercent}% <span className="text-[#71717A] font-normal">of audience · {c.targetPercent}% of users</span>
+                    {c.status === 'Sent' || c.status === 'Failed' ? (
+                      <>
+                        {c.deliveredPercent ?? 0}% <span className="text-[#71717A] font-normal">delivered · targeted {c.reachPercent}% of audience</span>
+                      </>
+                    ) : (
+                      <>
+                        {c.reachPercent}% <span className="text-[#71717A] font-normal">of audience · {c.targetPercent}% of users</span>
+                      </>
+                    )}
                   </td>
                   <td className="py-3 px-3 whitespace-nowrap">
                     <span className="inline-flex items-center gap-1.5 font-medium">
                       <span className={`w-1.5 h-1.5 rounded-full ${c.status === 'Sent' ? 'bg-[#10B981]' : c.status === 'Scheduled' || c.status === 'Sending' ? 'bg-[#F59E0B]' : c.status === 'Cancelled' ? 'bg-[#A1A1AA]' : 'bg-[#EF4444]'}`} />
                       {c.status}
+                      {c.status === 'Failed' && c.error && <span className="text-[#EF4444] font-normal">· {c.error}</span>}
                       {c.openRate !== null && c.status === 'Sent' && <span className="text-[#71717A] font-normal">· {c.openRate}% read</span>}
                     </span>
                   </td>

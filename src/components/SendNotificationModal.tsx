@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react'
 import { Bell, ImagePlus, Loader2, Send, Sparkles, Trash2, Users, X } from 'lucide-react'
 import type { AudienceOption } from '../api/types'
-import { notifApi, tokenStore } from '../api/client'
+import { API_BASE, notifApi, tokenStore } from '../api/client'
 import { SCREENS } from '../lib/format'
 
 export type ModalScope = 'any' | 'ads' | 'bills'
@@ -107,7 +107,8 @@ export const SendNotificationModal: React.FC<Props> = ({ open, audiences, scope,
       const form = new FormData()
       form.append('file', file)
       const token = tokenStore.get()
-      const res = await fetch('/api/uploads/media?folder=notifications', {
+      const apiOrigin = /^https?:\/\//i.test(API_BASE) ? new URL(API_BASE).origin : ''
+      const res = await fetch(`${apiOrigin}/api/uploads/media?folder=notifications`, {
         method: 'POST',
         headers: token ? { Authorization: `Bearer ${token}` } : undefined,
         body: form,

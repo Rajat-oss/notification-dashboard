@@ -26,6 +26,7 @@ export interface Campaign {
   /** % of ALL users targeted */
   targetPercent: number
   deliveredPercent: number | null
+  error: string | null
   openRate: number | null; scheduledFor: string | null; sentAt: string | null
   createdAt: string; createdBy: string | null
 }

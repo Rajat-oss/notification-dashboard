@@ -114,7 +114,7 @@ export default function Dashboard() {
         <div className="flex items-center gap-2.5">
           <div className="bg-white border border-[#EDEDEF] rounded-full p-1 flex items-center gap-1 shadow-[0_1px_3px_rgba(0,0,0,0.03)]">
             <button type="button" onClick={() => setActiveTab('Campaigns')} title="Search campaigns" className="w-8 h-8 rounded-full hover:bg-[#F5F5F7] flex items-center justify-center text-[#1C1C1E] cursor-pointer"><Search className="w-4 h-4" /></button>
-            <button type="button" onClick={() => openSend()} title="Quick send notification" className="w-8 h-8 rounded-full hover:bg-[#F5F5F7] flex items-center justify-center text-[#1C1C1E] relative cursor-pointer">
+            <button type="button" onClick={() => openSend(undefined, activeTab === 'Bills' ? 'bills' : activeTab === 'Mall Ads' ? 'ads' : 'any')} title="Quick send notification" className="w-8 h-8 rounded-full hover:bg-[#F5F5F7] flex items-center justify-center text-[#1C1C1E] relative cursor-pointer">
               <Bell className="w-4 h-4" /><span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-[#F25B34]" />
             </button>
             <button type="button" onClick={() => { refresh(); showToast('Dashboard data refreshed.') }} title="Refresh data" className="w-8 h-8 rounded-full hover:bg-[#F5F5F7] flex items-center justify-center text-[#1C1C1E] cursor-pointer"><RefreshCw className="w-4 h-4" /></button>
@@ -345,7 +345,7 @@ export default function Dashboard() {
 
           {activeTab === 'Campaigns' && <CampaignsTab onResend={openSend} notify={showToast} version={version} />}
           {activeTab === 'Bills' && <BillsTab bills={bills.data} loading={bills.loading} error={bills.error} reload={() => void bills.reload()} onSend={(id) => openSend(id, 'bills')} onResend={openSend} notify={showToast} version={version} />}
-          {activeTab === 'Mall Ads' && <AdsTab onCustomize={(id) => openSend(id, 'ads')} onWinBack={(id) => openSend(`${id}:browsed`, 'ads')} onResend={openSend} notify={showToast} version={version} />}
+          {activeTab === 'Mall Ads' && <AdsTab onCustomize={(id) => openSend(id, 'ads')} onWinBack={(id) => openSend(`${id}:browsed`, 'ads')} onResend={(id) => openSend(id, 'ads')} notify={showToast} version={version} />}
           {activeTab === 'Audience' && <AudienceTab onSend={openSend} version={version} />}
           {activeTab === 'Templates' && <TemplatesTab notify={showToast} />}
           {activeTab === 'Analytics' && <AnalyticsTab version={version} />}
